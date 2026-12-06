@@ -22,6 +22,8 @@ export class RoomModel extends AbstractModel {
     this.animationType = false;
     this.autorepeatKeys = false;
     this.needDraw = true;
+    // R-045: the FPS readout of a developer build
+    this.fps = {loops: 0, ticks: 0, messageDraws: 0, loopDraws: 0, since: false, lastCounter: false};
     this.safeInitPosition = false;
 
     this.initData = {
@@ -508,6 +510,7 @@ export class RoomModel extends AbstractModel {
 
   loopModel(timestamp) {
     super.loopModel(timestamp);
+    this.updateFps(timestamp);
 
     this.timer = timestamp;
 
@@ -554,10 +557,39 @@ export class RoomModel extends AbstractModel {
     }
 
     if (this.needDraw) {
+      this.fps.loopDraws++;
       this.drawModel();
     }
     this.needDraw = true;
   } // loopModel
+
+  /**
+   * The FPS readout of a developer build (R-045), in the border:
+   * `loops/ticks/message draws/loop draws FPS`, all a second — passes of the
+   * display loop (requestAnimationFrame), ticks of the worker's world (from
+   * the counter its message carries), pictures drawn on a worker message
+   * and pictures drawn by the loop itself (R-037's fallback).
+   * @param {number} timestamp
+   */
+  updateFps(timestamp) {
+    if (!this.borderEntity || !this.borderEntity.fpsEntity) {
+      return;
+    }
+    this.fps.loops++;
+    if (this.fps.since === false) {
+      this.fps.since = timestamp;
+      return;
+    }
+    var elapsed = timestamp-this.fps.since;
+    if (elapsed >= 1000) {
+      this.borderEntity.setFps(Math.round(this.fps.loops*1000/elapsed)+'/'+Math.round(this.fps.ticks*1000/elapsed)+'/'+Math.round(this.fps.messageDraws*1000/elapsed)+'/'+Math.round(this.fps.loopDraws*1000/elapsed)+' FPS');
+      this.fps.loops = 0;
+      this.fps.ticks = 0;
+      this.fps.messageDraws = 0;
+      this.fps.loopDraws = 0;
+      this.fps.since = timestamp;
+    }
+  } // updateFps
 
   sendWorkerMessage(event) {
     if (this.app.worker) {
@@ -662,6 +694,12 @@ export class RoomModel extends AbstractModel {
               this.gameAreaEntity.updateData(event.data.gameData, objectsType, false);
           }
         });
+        var counter = event.data.gameData.info[0];
+        if (this.fps.lastCounter !== false && counter > this.fps.lastCounter) {
+          this.fps.ticks += counter-this.fps.lastCounter;
+        }
+        this.fps.lastCounter = counter;
+        this.fps.messageDraws++;
         this.drawModel();
         this.needDraw = false;
         break;

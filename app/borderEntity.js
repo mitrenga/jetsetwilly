@@ -36,6 +36,7 @@ export class BorderEntity  extends AbstractEntity {
     this.rightIconEntity = null;
     this.gameControlIcons = false;
     this.devModeNameEntity = null;
+    this.fpsEntity = null;
   } // constructor
 
   init() {
@@ -61,6 +62,13 @@ export class BorderEntity  extends AbstractEntity {
       this.rightIconEntity = new SpriteEntity(this, 0, 0, ZXColor.white, false, 0, 0);
       this.rightIconEntity.hide = true;
       this.addEntity(this.rightIconEntity);
+    }
+
+    // the FPS readout of a developer build (R-045) belongs to the border,
+    // not to the picture
+    if (typeof this.app.devModeName === 'string') {
+      this.fpsEntity = new TextEntity(this, this.app.fonts.fonts5x5, 0, 0, 110, 7, '', ZXColor.brightGreen, false, {margin: 1});
+      this.addEntity(this.fpsEntity);
     }
 
     if (this.app.devModeName !== false) {
@@ -89,6 +97,12 @@ export class BorderEntity  extends AbstractEntity {
    * @param {Object|false} left - Ikona levé poloviny (`controlsOptions.touchscreen.icons`).
    * @param {Object|false} right - Ikona pravé poloviny.
    */
+  setFps(text) {
+    if (this.fpsEntity) {
+      this.fpsEntity.setText(text);
+    }
+  } // setFps
+
   setGameControlIcons(left, right) {
     if (!this.enableGameControls) {
       return;
@@ -257,6 +271,13 @@ export class BorderEntity  extends AbstractEntity {
           this.rightControlEntity.height = this.height;
 
           this.layoutGameControlIcons();
+        }
+
+        if (this.fpsEntity) {
+          // bottom left in the border, under the picture; at the top when
+          // there is no room at the bottom
+          this.fpsEntity.x = 1;
+          this.fpsEntity.y = this.app.model.borderHeight >= 7 ? this.height-this.app.model.borderHeight : 0;
         }
 
         if (this.devModeNameEntity) {
